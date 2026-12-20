@@ -1,6 +1,6 @@
-# Epithelial Invasive-Front Bipolar Dependency Switch in Colorectal Cancer
+# Epithelial states and opposing patterns of protein complex dependency in colorectal cancer cell lines and patient-derived organoids
 
-Reproducible multi-omics analysis and figure-generation code for the study identifying a reciprocal genetic dependency switch between **CRSP-Mediator 2** (invasive-front pole) and **t-SNARE (`STX4`/`SNAP23`)** (crypt-stemness pole) across 2D cancer cell lines, 3D patient-derived organoids (PDOs), spatial transcriptomics, bulk proteomics, drug sensitivity screens, and clinical cohorts.
+Reproducible multi-omics analysis, supplementary table export, and figure-generation code for the study identifying opposing patterns of relative protein-complex dependency between **CRSP-Mediator 2** (invasive-front-high pole) and **t-SNARE (`STX4`–`SNAP23`)** (crypt-stem-high pole) across non-overlapping 2D cancer cell lines, 3D patient-derived organoids (PDOs), spatial transcriptomics, bulk proteomics, drug sensitivity screens, and clinical cohorts.
 
 ---
 
@@ -25,12 +25,13 @@ Reproducible multi-omics analysis and figure-generation code for the study ident
 │   │   ├── step6_phase2c_final_closure.py
 │   │   ├── step9_stage2_cptac2_stage3_gse39582.py
 │   │   └── step9b_stage3_gse39582_only.py
-│   └── 02_figures/
-│       ├── step11b_render_fig1_fusion_final.py          # Figure 1
-│       ├── step13_sync_fig2_fig3_canonical.py           # Figures 2 & 3
-│       └── step14_fix_fig4_fig5_canonical.py            # Figures 4 & 5
+│   ├── 02_figures/
+│   │   ├── render_fig1_medonc.py                        # Figure 1
+│   │   ├── render_fig2_fig3_medonc.py                   # Figures 2 & 3
+│   │   └── render_fig4_fig5_medonc.py                   # Figures 4 & 5
+│   └── export_esm1_medonc.py                            # Online Resource 1 (ESM_1.xlsx)
 ├── source_data/                                         # Frozen intermediate & source tables
-└── figures/                                             # Publication-ready PNG (300 dpi) & SVG
+└── figures/                                             # Publication-ready vector PDF & 300-dpi PNG
 ```
 
 ---

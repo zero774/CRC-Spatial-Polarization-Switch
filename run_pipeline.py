@@ -32,9 +32,10 @@ ANALYSIS_STEPS = [
 ]
 
 FIGURE_STEPS = [
-    ("Figure 1: Spatial & Epithelial Axis Validation", FIGURES_DIR / "step11b_render_fig1_fusion_final.py"),
-    ("Figures 2 & 3: Dual-Platform CORUM Switch & Robustness", FIGURES_DIR / "step13_sync_fig2_fig3_canonical.py"),
-    ("Figures 4 & 5: Proteomics, Drug Closure & Clinical Integration", FIGURES_DIR / "step14_fix_fig4_fig5_canonical.py"),
+    ("Online Resource 1: Export ESM_1.xlsx (Supplementary Tables S1-S7)", ROOT / "scripts" / "export_esm1_medonc.py"),
+    ("Figure 1: Spatial & Epithelial Axis Validation", FIGURES_DIR / "render_fig1_medonc.py"),
+    ("Figures 2 & 3: Dual-Platform CORUM Switch & Robustness", FIGURES_DIR / "render_fig2_fig3_medonc.py"),
+    ("Figures 4 & 5: Proteomics, Drug Closure & Clinical Integration", FIGURES_DIR / "render_fig4_fig5_medonc.py"),
 ]
 
 

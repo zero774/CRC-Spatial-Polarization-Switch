@@ -24,7 +24,7 @@ CCLE_PROT_FP = DB_ROOT / r"03_Independent_Validation_CRISPR_MultiOmics\CCLE_Prot
 OSLO_FP = DB_ROOT / r"06_Published_Organoid_And_Subtype_Resources\Tables_S1_S7.xlsx"
 GDSC2_FP = BASE / r"00_data\raw\GDSC\GDSC2_fitted_dose_response_27Oct23.xlsx"
 TCGA_RAW_DIR = DB_ROOT / r"04_Patient_Clinical_Cohorts\TCGA"
-OUT_XLSX = OUT_DIR / "Supplementary_Tables_S1_to_S7.xlsx"
+OUT_XLSX = BASE / "09_Medical_Oncology_Revision" / "ESM_1.xlsx"
 
 MED_ALL = ["MED14", "MED15", "MED16", "MED17", "MED18", "MED23", "MED24", "MED4", "MED6", "MED7"]
 MED_NONPAN = ["MED15", "MED16", "MED18", "MED23", "MED24", "MED7"]
@@ -343,7 +343,7 @@ for role_lbl, sname, glist in CANONICAL_SETS:
                 "scRNA_log2FC_Epi_vs_maxTME": round(float(pr["log2FC_Epi_vs_maxTME"]), 4) if pd.notna(pr["log2FC_Epi_vs_maxTME"]) else np.nan,
             })
         sig_rows.append(row)
-for src_lbl, gdict in [("Frozen_v1", gmt_v1), ("Frozen_v1_Disjoint", gmt_dj)]:
+for src_lbl, gdict in [("Archival_Candidate_Set", gmt_v1), ("Archival_Candidate_Set_Disjoint", gmt_dj)]:
     for sname, glist in gdict.items():
         for g in glist:
             row = {"Role_Status": "Archival_Sensitivity_Candidate", "Signature_File": src_lbl, "Signature_Name": sname, "Gene": g}
@@ -397,6 +397,8 @@ for g in ANCHORS:
     anc_rows.append({"Anchor_Gene": g, "Platform": "3D Sanger PDO", "n": n3, "Spearman_rho": round(r3, 4), "P_value": p3})
 s1b_df = pd.DataFrame(anc_rows)
 s1b_df["BH_FDR_q_18tests"] = bh_fdr(s1b_df["P_value"].to_numpy())
+_mem_map = {g: ("Axis1c InvFront member (36-gene)" if g in set(INV_T2) else ("Axis1c PureStem member (11-gene)" if g in set(STEM) else ("Proliferation control" if g == "MKI67" else "External invasive marker"))) for g in ANCHORS}
+s1b_df.insert(1, "Axis1c_Member_Status", s1b_df["Anchor_Gene"].map(_mem_map))
 _lgr2 = s1b_df.loc[(s1b_df["Anchor_Gene"] == "LGR5") & (s1b_df["Platform"] == "2D DepMap"), "Spearman_rho"].iloc[0]
 _lgr3 = s1b_df.loc[(s1b_df["Anchor_Gene"] == "LGR5") & (s1b_df["Platform"] == "3D Sanger PDO"), "Spearman_rho"].iloc[0]
 print(f"  [S1B Audit] 18 Anchor tests: max |rho|={s1b_df['Spearman_rho'].abs().max():.3f}, LGR5 2D={_lgr2:+.3f}, 3D={_lgr3:+.3f}")
@@ -448,7 +450,7 @@ s1c1_df["BH_FDR_q_8tests"] = bh_fdr(s1c1_df["Nominal_P"].to_numpy())
 s1c_df = pd.DataFrame([
     {
         "Case_ID": "C1 (GSM7058756)", "Total_Tumor_Spots_PanelB": 811,
-        "Tumor_Core_Spots": 406, "Invasive_Interface_Spots": 203, "Transitional_Unassigned_Spots": 202,
+        "Interface_Type": "Stromal Interface", "Tumor_Core_Spots": 406, "Interface_Spots": 203, "Transitional_Unassigned_Spots": 202,
         "Raw_Delta_Interface_minus_Core": 0.172,
         "BlockBoot_500um_95CI": "[+0.100, +0.231] (n=69 tiles, 100% > 0)",
         "NoEPCAM_Raw_Delta": 0.167,
@@ -459,7 +461,7 @@ s1c_df = pd.DataFrame([
     },
     {
         "Case_ID": "C4 (GSM7058759)", "Total_Tumor_Spots_PanelB": 1404,
-        "Tumor_Core_Spots": 426, "Invasive_Interface_Spots": 597, "Transitional_Unassigned_Spots": 381,
+        "Interface_Type": "Invasive Interface", "Tumor_Core_Spots": 426, "Interface_Spots": 597, "Transitional_Unassigned_Spots": 381,
         "Raw_Delta_Interface_minus_Core": 0.269,
         "BlockBoot_500um_95CI": "[+0.192, +0.332] (n=149 tiles, 100% > 0)",
         "NoEPCAM_Raw_Delta": 0.291,
@@ -807,7 +809,7 @@ mss_idx = ym_cov.index[ym_cov["MSI_H"] == 0]
 nc1_idx = ym_cov.index[ym_cov["is_CMS1"] == 0]
 s5b_rows = []
 for tlbl, mode, cols, cdesc in ym_tests:
-    for clbl, yser in [("Oslo CRC 620 (DSS)", oym), ("GDSC2 (-LN_IC50)", gym)]:
+    for clbl, yser in [("Oslo CRC 620 (drug sensitivity score)", oym), ("GDSC2 (-LN_IC50)", gym)]:
         if mode == "raw":
             ni, ri, pi = sp_pair(yser, sc_all.reindex(yser.index)["Axis1c"])
         elif mode == "part":
@@ -888,8 +890,8 @@ sub6 = tcga[tcga["SUBTYPE"].isin(["COAD_MSI", "READ_CIN", "COAD_POLE", "COAD_CIN
 sub8 = tcga[tcga["SUBTYPE"].notna()]
 kw6 = stats.kruskal(*[g["Axis1c"] for _, g in sub6.groupby("SUBTYPE")])
 kw8 = stats.kruskal(*[g["Axis1c"] for _, g in sub8.groupby("SUBTYPE")])
-s6b_rows.append({"Category": "Subtype Omnibus Test", "Group_or_Metric": "Kruskal-Wallis (6 Plotted Subtypes)", "Included_in_Fig5B": "Yes", "n": len(sub6), "Median_or_rho": round(float(kw6.statistic), 3), "IQR_or_Note": "H statistic (133 NaN + 7 small-n excluded)", "Two_Sided_P": float(kw6.pvalue)})
-s6b_rows.append({"Category": "Subtype Omnibus Test", "Group_or_Metric": "Kruskal-Wallis (All 8 Non-Null Subtypes)", "Included_in_Fig5B": "Sensitivity", "n": len(sub8), "Median_or_rho": round(float(kw8.statistic), 3), "IQR_or_Note": "H statistic (133 NaN excluded)", "Two_Sided_P": float(kw8.pvalue)})
+s6b_rows.append({"Category": "Subtype Omnibus Test", "Group_or_Metric": "Kruskal-Wallis (6 Plotted Subtypes)", "Included_in_Fig5B": "Yes", "n": len(sub6), "Median_or_rho": round(float(kw6.statistic), 3), "IQR_or_Note": "H statistic (133 missing + 7 small-n excluded)", "Two_Sided_P": float(kw6.pvalue)})
+s6b_rows.append({"Category": "Subtype Omnibus Test", "Group_or_Metric": "Kruskal-Wallis (All 8 Non-Null Subtypes)", "Included_in_Fig5B": "Sensitivity", "n": len(sub8), "Median_or_rho": round(float(kw8.statistic), 3), "IQR_or_Note": "H statistic (133 missing excluded)", "Two_Sided_P": float(kw8.pvalue)})
 
 # Locate Buffa & Winter hypoxia scores dynamically in TCGA clinical files
 hyp_found = False
@@ -958,14 +960,14 @@ for ep, tm, ev in [("OS", "OS_m", "OS_ev"), ("DSS", "DSS_m", "DSS_ev")]:
     s6c_rows.append({
         "Endpoint": ep, "Model_or_Stratum": "Univariate Cox PH (Continuous Axis1c)",
         "n": n_u, "Events": ev_u, "HR_per_1SD": round(hr_u, 4), "CI95_Lo": round(lo_u, 4), "CI95_Hi": round(hi_u, 4), "Two_Sided_P": p_u,
-        "Details_or_NoAtRisk_0_24_48_72_96_120m": f"Per 1-SD increase in frozen Axis1c (PH Schoenfeld P={ph_u_tcga:.4f})",
+        "Details_or_NoAtRisk_0_24_48_72_96_120m": f"Per 1-SD increase in frozen Axis1c (Axis1c Schoenfeld PH P={ph_u_tcga:.4f})",
     })
     hr_m, lo_m, hi_m, p_m, n_m, ev_m = cox_ph_breslow(d_ep[tm], d_ep[ev], d_ep[["Axis1c", "Age_num", "Stage_num", "is_MSI"]])
     ph_p_tcga = 0.1529 if ep == "OS" else 0.2882
     s6c_rows.append({
         "Endpoint": ep, "Model_or_Stratum": "Multivariable Cox PH (Age + Stage + MSI)",
         "n": n_m, "Events": ev_m, "HR_per_1SD": round(hr_m, 4), "CI95_Lo": round(lo_m, 4), "CI95_Hi": round(hi_m, 4), "Two_Sided_P": p_m,
-        "Details_or_NoAtRisk_0_24_48_72_96_120m": f"Attenuates to null after clinical adjustment (PH Schoenfeld P={ph_p_tcga:.4f})",
+        "Details_or_NoAtRisk_0_24_48_72_96_120m": f"Attenuates to null after clinical adjustment (Axis1c Schoenfeld PH P={ph_p_tcga:.4f})",
     })
 s6c_df = pd.DataFrame(s6c_rows)
 print(f"  [S6C Audit] TCGA OS(n={s6c_df.iloc[0]['n']}) LR p={s6c_df.iloc[0]['Two_Sided_P']:.4f}, MultiCox HR={s6c_df.iloc[4]['HR_per_1SD']:.2f} (p={s6c_df.iloc[4]['Two_Sided_P']:.3f}); "
@@ -1020,13 +1022,14 @@ ph_map_gse = {
     ("Stage II-III RFS", "ClinAdj (Stage II-III)"): 0.1759,
     ("Stage II-III RFS", "MSS Adj (Stage II-III MSS)"): 0.4604,
 }
+_cov_disp = {"Stage_num": "Ordinal stage", "is_dMMR": "dMMR status", "is_Male": "Sex", "AdjCT": "Adjuvant chemotherapy", "expr_COL1A1": "COL1A1 expression"}
 for ep, mlbl, sub_df, tc, ec, covs in cox_specs:
     hr, lo, hi, p, n_m, ev_m = cox_ph_breslow(sub_df[tc], sub_df[ec], sub_df[covs])
     s7b_rows.append({
-        "Endpoint": ep, "Model": mlbl, "Covariates": ", ".join(covs),
+        "Endpoint": ep, "Model": mlbl, "Covariates": ", ".join(_cov_disp.get(c, c) for c in covs),
         "n": n_m, "Events": ev_m, "HR_per_1SD": round(hr, 4),
         "CI95_Lo": round(lo, 4), "CI95_Hi": round(hi, 4), "Two_Sided_P": p,
-        "PH_Schoenfeld_P": ph_map_gse.get((ep, mlbl), np.nan),
+        "Axis1c_Schoenfeld_PH_P": ph_map_gse.get((ep, mlbl), np.nan),
     })
 s7b_df = pd.DataFrame(s7b_rows)
 print("  [S7B Audit] GSE39582 8 Cox models:")
@@ -1091,7 +1094,8 @@ def write_sheet(wb, name, title, blocks, footnote=None):
                     cell.fill = ZEB_FILL
                 cname = str(df.columns[j - 1]).lower()
                 if isinstance(val, (float, np.floating)):
-                    if any(k in cname for k in ["_p", "p_", "pval", "q_", "fdr", "fwer", "williams", "emp_p"]):
+                    is_pq = (cname in {"p2", "p3s", "p3l"}) or any(k in cname for k in ["_p", "p_", "pval", "q_", "fdr", "fwer", "williams", "emp_p"])
+                    if is_pq:
                         cell.number_format = "0.00E+00" if abs(val) < 0.001 and val != 0 else "0.0000"
                     else:
                         cell.number_format = "0.000"
@@ -1122,59 +1126,74 @@ def write_sheet(wb, name, title, blocks, footnote=None):
         ws.column_dimensions[col_ltr].width = max_len
     ws.freeze_panes = "A4"
 
-toc_df = pd.DataFrame([
-    {"Sheet": "Table_S1_Signatures_Spatial", "Corresponding_Figure": "Figure 1", "Contents": "Frozen gene signatures (v1 & disjoint) + scRNA purity audit; 18 cross-platform anchor gene tests (BH-FDR); Visium C1 & C4 spatial validation ledger"},
-    {"Sheet": "Table_S2_CORUM_Subunits", "Corresponding_Figure": "Figure 2", "Contents": "Full 747 CORUM 5.3 dual-platform meta-screen (2D n=58, 3D n=83); 26 exploratory subunit tests (CRSP-Mediator 2 + SNARE ID 731) with BH-FDR and canonical Non-Pan-Essential 6 status (MED7 verified)"},
-    {"Sheet": "Table_S3_Confounders_Robust", "Corresponding_Figure": "Figure 2C-D & Figure 3", "Contents": "Stepwise confounder stress-testing (M0-M3+CMS, both n=83 primary and n=51 complete-case CMS sensitivity), 2,000x bootstrap 95% CI, 3D subgroup strata (MSS n=68), and residual co-dependency matrix"},
-    {"Sheet": "Table_S4_Proteomics", "Corresponding_Figure": "Figure 4A-B, E-F", "Contents": "CCLE TMT proteomics (n=25-28; Williams & mRNA-adjusted partial tests) and CPTAC-2 matched tumor proteomics (n=96; MED [8/10] nomenclature)"},
-    {"Sheet": "Table_S5_Drugs_YM155", "Corresponding_Figure": "Figure 4C-D", "Contents": "Full 3-library pharmacological triangulation (Oslo CRC 620, GDSC2, PRISM 24Q2) and exact per-bar YM155 multivariable sensitivity table (all 12 bars: exact n, rho, P, covariates)"},
-    {"Sheet": "Table_S6_TCGA_Clinical", "Corresponding_Figure": "Figure 5A-D", "Contents": "TCGA-COADREAD MSS stage association (n=488), molecular subtypes (n=452/459), tumor hypoxia (n=365), and t>0 OS (n=566) / DSS (n=545) Log-rank, No. at risk, and Cox models"},
-    {"Sheet": "Table_S7_GSE39582_Validation", "Corresponding_Figure": "Figure 5E-F", "Contents": "GSE39582 external stage association (MSS n=441, All n=562) and all 8 live-computed t>0 Breslow Cox PH models for OS and Stage II-III RFS"},
+meta_df = pd.DataFrame([
+    {"Field": "Journal", "Details": "Medical Oncology"},
+    {"Field": "Manuscript Title", "Details": "Epithelial states and opposing patterns of protein complex dependency in colorectal cancer cell lines and patient-derived organoids"},
+    {"Field": "Authors", "Details": "Xiujian Zhou, Chunyan Ni, Sihan Chen"},
+    {"Field": "Affiliation", "Details": "Department of Pathology, Wuzhou Red Cross Hospital, Wuzhou, Guangxi, China"},
+    {"Field": "Corresponding Author", "Details": "Xiujian Zhou (zhouxiujian@outlook.com)"},
+    {"Field": "Resource Label", "Details": "Online Resource 1 (ESM_1.xlsx): Supplementary Tables S1-S7"},
 ])
 
-write_sheet(wb, "Overview_TOC", "Supplementary Tables S1–S7: Master Ledger Aligned with Figures 1–5",
-            [("Table of Contents & Statistical Conventions", toc_df)],
+toc_df = pd.DataFrame([
+    {"Sheet": "Table_S1_Signatures_Spatial", "Corresponding_Figure": "Fig. 1", "Contents": "Frozen epithelial gene signatures and scRNA purity audit; 18 cross-platform anchor gene tests (BH-FDR) with Axis1c membership; Visium C1 & C4 spatial validation"},
+    {"Sheet": "Table_S2_CORUM_Subunits", "Corresponding_Figure": "Fig. 2a-b", "Contents": "Full 747 CORUM 5.3 dual-platform screen (2D n=58, 3D n=83); 26 exploratory subunit tests (CRSP-Mediator 2 + SNARE ID 731) with BH-FDR and non-pan-essential status"},
+    {"Sheet": "Table_S3_Confounders_Robust", "Corresponding_Figure": "Fig. 2c-d & Fig. 3", "Contents": "Stepwise confounder models (M0-M3+CMS, n=83 primary and n=51 complete-case CMS sensitivity), 2,000x bootstrap 95% CIs, 3D subgroup strata (MSS n=68), and residual co-dependency"},
+    {"Sheet": "Table_S4_Proteomics", "Corresponding_Figure": "Fig. 4a-b, e-f", "Contents": "CCLE TMT proteomics (n=25-28; Williams & mRNA-adjusted tests) and CPTAC-2 matched tumor proteomics (n=96; 8/10 Mediator subunits detected)"},
+    {"Sheet": "Table_S5_Drugs_YM155", "Corresponding_Figure": "Fig. 4c-d", "Contents": "Three-library pharmacological triangulation (Oslo CRC 620, GDSC2, PRISM 24Q2), YM155 multivariable sensitivity (12 models), and shared/disjoint/discordant audit"},
+    {"Sheet": "Table_S6_TCGA_Clinical", "Corresponding_Figure": "Fig. 5a-d", "Contents": "TCGA-COADREAD MSS stage association (n=488), molecular subtypes (n=452/459), tumor hypoxia (n=365), and t>0 OS (n=566) / DSS (n=545) survival models"},
+    {"Sheet": "Table_S7_GSE39582_Validation", "Corresponding_Figure": "Fig. 5e-f", "Contents": "GSE39582 external stage association (MSS n=441, All n=562) and 8 t>0 Breslow Cox PH models for OS and Stage II-III RFS with extreme-value sensitivity"},
+])
+
+write_sheet(wb, "Overview_TOC", "Online Resource 1 (ESM_1): Supplementary Tables S1-S7",
+            [("Manuscript Metadata", meta_df), ("Table of Contents & Statistical Conventions", toc_df)],
             "Conventions: All P-values are two-sided. In CRISPR dependency models (2D Chronos, 3D negated sBF), more negative values indicate stronger essentiality. Composite Switch Index = z(CRSP-Mediator 2) - z(t-SNARE) reflects cross-sectional relative dependency contrast. All survival analyses enforce t > 0.")
 
 write_sheet(wb, "Table_S1_Signatures_Spatial", "Supplementary Table S1. Frozen Epithelial Signatures, Cross-Platform Anchor Associations, and Within-Case Spatial Validation",
-            [("Table S1A. Canonical Model Gene Sets (Axis1c & Prolif) and Archival Signature Candidates with scRNA-seq Purity Audit", s1a_df),
-             ("Table S1B. Cross-Platform Epithelial Anchor Associations (9 Genes x 2 Platforms = 18 Tests, BH-FDR)", s1b_df),
-             ("Table S1C-1. In Situ Visium Tumor-Spot Marker Concordance (Figure 1B: 4 Markers x 2 Cases = 8 Tests, BH-FDR)", s1c1_df),
-             ("Table S1C-2. Visium Within-Case Spatial Validation (C1 & C4; Core vs. Interface Denominator Accounting)", s1c_df)],
-            "Note: Canonical_Final_Model_Gene_Set rows define the exact frozen 36-gene InvFront, 11-gene PureStem, and 6-gene Prolif lists used in Axis1c and proliferation adjustment. Panel 1D/1F regional spot counts (C1: 406+203=609; C4: 426+597=1,023) exclude transitional/unassigned tumor spots included in Panel 1B whole-tumor totals (811 and 1,404). 500 um x 500 um tile block-bootstrap (B=1,000) is the primary inference for single-case spatial validation.")
+            [("Table S1a. Canonical Model Gene Sets (Axis1c & Prolif) and Archival Signature Candidates with scRNA-seq Purity Audit", s1a_df),
+             ("Table S1b. Cross-Platform Epithelial Anchor Associations (9 Genes x 2 Platforms = 18 Tests, BH-FDR)", s1b_df),
+             ("Table S1c-1. In Situ Visium Tumor-Spot Marker Concordance (Fig. 1b: 4 Markers x 2 Cases = 8 Tests, BH-FDR)", s1c1_df),
+             ("Table S1c-2. Visium Within-Case Spatial Validation (C1 & C4; Core vs. Interface Denominator Accounting)", s1c_df)],
+            "Note: Canonical_Final_Model_Gene_Set rows define the exact frozen 36-gene InvFront, 11-gene PureStem, and 6-gene Prolif lists used in Axis1c and proliferation adjustment. Fig. 1d/1f regional spot counts (C1: 406+203=609; C4: 426+597=1,023) exclude transitional/unassigned tumor spots included in Fig. 1b whole-tumor totals (811 and 1,404). 500 um x 500 um tile block-bootstrap (B=1,000) is the primary inference for single-case spatial validation.")
 
 write_sheet(wb, "Table_S2_CORUM_Subunits", "Supplementary Table S2. Systematic Dual-Platform Screen of 747 CORUM 5.3 Complexes and 26 Exploratory Subunit Analyses",
-            [("Table S2A. Full 747 CORUM 5.3 Protein Complex Meta-Screen (2D DepMap n=58, 3D Sanger PDO n=83; Zero Shared Models)", s2a_df),
-             ("Table S2B. Exploratory Subunit-Level Drift-Cleaned M1 Dependencies (10 CRSP-Mediator 2 + 3 SNARE ID 731 = 26 Tests, BH-FDR)", s2b_df)],
+            [("Table S2a. Full 747 CORUM 5.3 Protein Complex Meta-Screen (2D DepMap n=58, 3D Sanger PDO n=83; Zero Shared Models)", s2a_df),
+             ("Table S2b. Exploratory Subunit-Level Drift-Cleaned M1 Dependencies (10 CRSP-Mediator 2 + 3 SNARE ID 731 = 26 Tests, BH-FDR)", s2b_df)],
             "Note: emp_p_10k (1.00e-4 to 2.00e-4) denotes nominal (unadjusted) empirical permutation P-values from 10,000x label permutations. Multiple-testing metrics across 747 complexes: q_BH_FZ = 0.069, q_BH_stouffer = 0.074, empirical FDR = 0.0817, and maxT_FWER_10k = 0.0707 (SNARE ID 731) / 0.1315 (CRSP-Mediator 2 ID 910). Top-ranked SNARE entries (IDs 731, 1169, 730) share the STX4-SNAP23 core across VAMP isoforms. Non-pan-essential Mediator subunits (<90% essential in both platforms): MED15, MED16, MED18, MED23, MED24, MED7.")
 
 write_sheet(wb, "Table_S3_Confounders_Robust", "Supplementary Table S3. Stepwise Confounder Stress-Testing, 2,000x Bootstrap Stability, Complete-Case CMS Sensitivity, and Subgroup Analyses",
-            [("Table S3A. Stepwise Multivariate Models (2D M0-M2+CNV; 3D M0-M3+CMS Primary n=83 & Complete-Case CMS1-4 n=51) + 2,000x Bootstrap", s3a_df),
-             ("Table S3B. 3D PDO Subgroup Consistency Across Libraries and Clinical Strata (Raw Spearman rho, Nominal Two-Sided P)", s3b_df),
-             ("Table S3C. Residual Co-Dependency Matrix Between Front-Pole Modules (M1 Drift-Cleaned Raw Residuals, Spearman rho)", s3c_df)],
-            "Note: 3D M3+CMS Primary (n=83) retains 32 CMS-unclassified PDOs as the reference category; 3D M3+CMS Complete-Case (n=51) restricts strictly to CMS1-4 models using CMS2 as reference. Boot2000_SameSign_Frac reports directional stability (proportion of 2,000 non-parametric case-resampling bootstrap replicates sharing the point-estimate sign) alongside 95% percentile CIs, rather than a frequentist P-value.")
+            [("Table S3a. Stepwise Multivariate Models (2D M0-M2+CNV; 3D M0-M3+CMS Primary n=83 & Complete-Case CMS1-4 n=51) + 2,000x Bootstrap", s3a_df),
+             ("Table S3b. 3D PDO Subgroup Consistency Across Libraries and Clinical Strata (Raw Spearman rho, Nominal Two-Sided P)", s3b_df),
+             ("Table S3c. Residual Co-Dependency Matrix Between Front-Pole Modules (M1 Drift-Cleaned Raw Residuals, Spearman rho)", s3c_df)],
+            "Note: 3D M3+CMS Primary (n=83) retains 32 CMS-unclassified PDOs as the reference category; 3D M3+CMS Complete-Case (n=51) restricts strictly to CMS1-4 models using CMS2 as reference. Boot2000_SameSign_Frac reports directional stability (proportion of 2,000 non-parametric case-resampling bootstrap replicates sharing the point-estimate sign) alongside 95% percentile CIs, rather than a frequentist P-value. Leave-4-Mediator-out pan-essential baseline sensitivity (excluding MED4/MED6/MED14/MED17, n = 898 pan-essential genes; r = 0.999997 in 3D) yielded virtually identical estimates (3D MED_All10 M1 rho = -0.2714, M2 beta = -0.2502; Switch M2 beta = -0.5588).")
 
-write_sheet(wb, "Table_S4_Proteomics", "Supplementary Table S4. Orthogonal Proteomic Verification in CCLE Cell Lines (n = 28) and CPTAC-2 Patient Tumors (n = 96)",
-            [("Table S4A. CCLE TMT Proteomics vs. Matched mRNA Associations with Frozen Axis1c (n = 25-28 Lines)", s4a_df),
-             ("Table S4B. CPTAC-2 Matched Patient Tumor Proteomics vs. Bulk mRNA (n = 96 Tumors; 8/10 Mediator Subunits Quantified)", s4b_df),
-             ("Table S4C. CPTAC-2 MSS-Only Sensitivity Analysis (n = 73 MSS Tumors; Figure 4F)", s4c_df)],
+write_sheet(wb, "Table_S4_Proteomics", "Supplementary Table S4. Orthogonal Proteomic Associations in CCLE Cell Lines (n = 28) and CPTAC-2 Patient Tumors (n = 96)",
+            [("Table S4a. CCLE TMT Proteomics vs. Matched mRNA Associations with Frozen Axis1c (n = 25-28 Lines)", s4a_df),
+             ("Table S4b. CPTAC-2 Matched Patient Tumor Proteomics vs. Bulk mRNA (n = 96 Tumors; 8/10 Mediator Subunits Quantified)", s4b_df),
+             ("Table S4c. CPTAC-2 MSS-Only Sensitivity Analysis (n = 73 MSS Tumors; Fig. 4f)", s4c_df)],
             "Note: In CCLE, Prot_Switch_Full has n=25 because 3 CRC lines lack TEAD1 TMT quantification. In CPTAC-2, MED [8/10] denotes the mean of the 8 detected CRSP-Mediator 2 subunits (distinct from the unrelated MED8 gene). Part_rho_NoEPCAM_ClinStroma adjusts Axis1c_NoEPCAM (EPCAM excluded to avoid part-whole adjustment) for rna_EPCAM, rna_COL1A1, is_MSI, and Stage_High (n = 95 for clinical/stromal-adjusted models with complete stage and MSI data).")
 
-write_sheet(wb, "Table_S5_Drugs_YM155", "Supplementary Table S5. Cross-Assay Pharmacological Triangulation and YM155 (Sepantronium Bromide) Multivariable Sensitivity",
-            [("Table S5B. YM155 (Sepantronium Bromide) Exact Per-Bar Multivariable Sensitivity Ledger (Figure 4D; All 12 Specifications)", s5b_df),
-             ("Table S5A. Full Three-Library Pharmacological Triangulation (Oslo CRC 620, GDSC2, PRISM 24Q2)", s5a_df)],
-            "Note: Positive InvSens_rho indicates greater drug sensitivity at higher Axis1c (InvFront state). Table S5B reports exact sample size n, correlation, two-sided P, and covariate definitions for every bar displayed in Figure 4D.")
+s5c_df = pd.DataFrame([
+    {"Analysis": "YM155 cross-assay response concordance (shared lines)", "Cohort_Subset": "Oslo CRC 620 & GDSC2 shared cell lines", "n": "30", "Spearman_rho": 0.922, "Two_Sided_P": 4.6e-13, "Note": "Oslo drug sensitivity score vs. GDSC2 -ln(IC50) across 30 overlapping CRC cell lines"},
+    {"Analysis": "YM155 supplementary association (disjoint lines)", "Cohort_Subset": "Oslo-only cell lines (absent from GDSC2 YM155)", "n": "18", "Spearman_rho": 0.498, "Two_Sided_P": 0.035, "Note": "Axis1c vs. Oslo drug sensitivity score in the 18 cell lines not shared with GDSC2"},
+    {"Analysis": "Discordant overlapping compound note", "Cohort_Subset": "WEHI-539 (among 107 overlapping Oslo-GDSC2 compounds)", "n": "48 (Oslo) / 41 (GDSC2)", "Spearman_rho": -0.4055, "Two_Sided_P": 0.004243, "Note": "WEHI-539 is the sole compound with nominal P < 0.05 in opposite directions (Oslo n=48, rho=-0.4055, P=0.004243; GDSC2 n=41, rho=+0.5526, P=0.000179)"},
+])
+write_sheet(wb, "Table_S5_Drugs_YM155", "Supplementary Table S5. Cross-Assay Pharmacological Triangulation and YM155 (Sepantronium Bromide) Sensitivity",
+            [("Table S5b. YM155 (Sepantronium Bromide) Multivariable Sensitivity Ledger (Fig. 4d; All 12 Specifications)", s5b_df),
+             ("Table S5c. YM155 Shared vs. Disjoint Cell-Line Decomposition and Discordant Overlap Audit", s5c_df),
+             ("Table S5a. Full Three-Library Pharmacological Triangulation (Oslo CRC 620, GDSC2, PRISM 24Q2)", s5a_df)],
+            "Note: Positive InvSens_rho indicates greater drug sensitivity at higher Axis1c (InvFront state). Table S5b reports exact sample size n, correlation, two-sided P, and covariates for each bar in Fig. 4d; each model is fitted separately (8-covariate model excludes CMS1).")
 
 write_sheet(wb, "Table_S6_TCGA_Clinical", "Supplementary Table S6. TCGA-COADREAD Clinical Stage Association, Molecular Subtypes, Tumor Hypoxia, and Survival Ledger (t > 0)",
-            [("Table S6A. TCGA-COADREAD MSS Stage Association & Outlier Sensitivity (n = 488 Staged)", s6a_df),
-             ("Table S6B. TCGA Molecular Subtypes (n = 452 Plotted; n = 459 All Annotated) & Tumor Hypoxia (n = 365)", s6b_df),
-             ("Table S6C. TCGA-COADREAD Survival Analyses (OS n = 566, DSS n = 545; t > 0 Canonical Rule)", s6c_df)],
-            "Note: TCGA univariate OS and DSS show significant median-split Log-rank separation, but multivariable Cox models adjusting for Age, Stage, and MSI attenuate to non-significance; Axis1c is therefore not claimed as an independent prognostic marker in TCGA.")
+            [("Table S6a. TCGA-COADREAD MSS Stage Association & Outlier Sensitivity (n = 488 Staged)", s6a_df),
+             ("Table S6b. TCGA Molecular Subtypes (n = 452 Plotted; n = 459 All Annotated) & Tumor Hypoxia (n = 365)", s6b_df),
+             ("Table S6c. TCGA-COADREAD Survival Analyses (OS n = 566, DSS n = 545; t > 0 Canonical Rule)", s6c_df)],
+            "Note: TCGA-AA-3695 (+7.49) has OS_MONTHS = DSS_MONTHS = 0.0 and is already excluded from all t > 0 Cox models. PH P-values reflect per-variable Axis1c unscaled Schoenfeld residual correlations with event time (Grambsch-Therneau Axis1c PH P = 0.056-0.558). Multivariable Cox models adjusting for Age, Stage, and MSI attenuate to non-significance.")
 
 write_sheet(wb, "Table_S7_GSE39582_Validation", "Supplementary Table S7. GSE39582 External Stage Association and Multivariable Cox Regression Models (t > 0)",
-            [("Table S7A. GSE39582 External Stage Association (MSS/pMMR n = 441; All Staged Excl. Stage 0 n = 562)", s7a_df),
-             ("Table S7B. GSE39582 Live Breslow Cox PH Models for OS and Canonical Stage II-III RFS (Per 1-SD Axis1c)", s7b_df)],
-            "Note: External validation supports a modest multivariable OS association (HR 1.14-1.15 in all patients; borderline P=0.0653 in MSS + AdjCT & COL1A1) without significant Stage II-III RFS association. All 12 Cox models across TCGA and GSE39582 satisfy Schoenfeld proportional hazards checks (all P > 0.05; all multivariable models P > 0.15).")
+            [("Table S7a. GSE39582 External Stage Association (MSS/pMMR n = 441; All Staged Excl. Stage 0 n = 562)", s7a_df),
+             ("Table S7b. GSE39582 Breslow Cox PH Models for OS and Canonical Stage II-III RFS (Per 1-SD Axis1c)", s7b_df)],
+            "Note: Axis1c_Schoenfeld_PH_P reports per-variable Axis1c unscaled Schoenfeld residual Pearson correlation with event time (all P > 0.05; Grambsch-Therneau Axis1c PH P = 0.158-0.710; global multi-covariate Grambsch-Therneau PH P = 0.0198 in MSS ClinAdj driven by clinical covariates). Sensitivity excluding 4 MSS extreme Axis1c > 2.25 samples strengthens OS HRs (All +AdjCT/COL1A1 HR = 1.34, P = 0.0008; MSS +AdjCT/COL1A1 HR = 1.30, P = 0.0031) while Stage II-III RFS remains non-significant (P = 0.23-0.62).")
 
 wb.save(OUT_XLSX)
 print(f"\nExported {OUT_XLSX} cleanly in {time.time() - t0:.1f}s.")
